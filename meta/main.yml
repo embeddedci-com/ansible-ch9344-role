@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: ch9344
+  namespace: embeddedci
+  author: Embedded CI
+  description: Install the WCH CH9344 USB serial driver and stable tty aliases.
+  company: Embedded CI
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - bullseye
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - ch9344
+    - serial
+    - usb
+    - raspberrypi
+dependencies: []

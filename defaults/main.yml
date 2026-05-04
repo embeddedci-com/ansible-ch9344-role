@@ -1,0 +1,18 @@
+---
+# WCH CH9344 USB-serial driver.
+ch9344_serial_enabled: true
+ch9344_repo_url: https://github.com/WCHSoftGroup/ch9344ser_linux.git
+ch9344_clone_dir: /usr/local/src/ch9344ser_linux
+ch9344_repo_version: main
+ch9344_kernel_headers_package: "linux-headers-{{ ansible_kernel }}"
+
+# Stable symlinks for WCH CH9344 tty devices.
+#
+# The upstream ch9344 driver allocates ttyCH9344USB<N> dynamically, so <N> may
+# change after USB reconnect. This role adds stable aliases by mapping each tty
+# minor to channel index (minor % channel_count).
+ch9344_persistent_tty_enabled: true
+ch9344_persistent_tty_vendor_id: "1a86"
+ch9344_persistent_tty_product_id: "55d9"
+ch9344_persistent_tty_channel_count: 8
+ch9344_persistent_tty_prefix: "ttyCH9344PERSIST"

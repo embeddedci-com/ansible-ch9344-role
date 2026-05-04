@@ -1,0 +1,10 @@
+---
+- name: Install CH9344 serial driver
+  ansible.builtin.import_tasks: serial.yml
+  when:
+    - ch9344_serial_enabled | bool
+
+- name: Install CH9344 persistent tty aliases
+  ansible.builtin.import_tasks: persistent_tty.yml
+  when:
+    - ch9344_persistent_tty_enabled | bool

@@ -1,0 +1,8 @@
+# Managed by Ansible (role: ch9344)
+#
+# Creates stable aliases for CH9344 channels:
+#   /dev/{{ ch9344_persistent_tty_prefix }}0 .. /dev/{{ ch9344_persistent_tty_prefix }}{{ (ch9344_persistent_tty_channel_count | int) - 1 }}
+#
+# The kernel name ttyCH9344USB<N> is dynamic across reconnects. We derive a stable
+# channel index from minor number modulo channel count.
+ACTION=="add|change", SUBSYSTEM=="tty", KERNEL=="ttyCH9344USB[0-9]*", ATTRS{idVendor}=="{{ ch9344_persistent_tty_vendor_id }}", ATTRS{idProduct}=="{{ ch9344_persistent_tty_product_id }}", PROGRAM=="/usr/local/sbin/ch9344-tty-alias %m {{ ch9344_persistent_tty_channel_count | int }} {{ ch9344_persistent_tty_prefix }}", SYMLINK+="%c", GROUP="dialout", MODE="0660"

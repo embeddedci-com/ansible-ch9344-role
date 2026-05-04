@@ -1,0 +1,36 @@
+---
+- name: CH9344 persistent tty alias setup
+  when:
+    - (ansible_facts['os_family'] | default('')) == "Debian"
+  block:
+    - name: Validate CH9344 persistent tty settings
+      ansible.builtin.assert:
+        that:
+          - (ch9344_persistent_tty_channel_count | int) > 0
+          - (ch9344_persistent_tty_prefix | length) > 0
+          - ch9344_persistent_tty_prefix is match('^[A-Za-z0-9_.-]+$')
+          - ch9344_persistent_tty_vendor_id is match('^[0-9A-Fa-f]{4}$')
+          - ch9344_persistent_tty_product_id is match('^[0-9A-Fa-f]{4}$')
+        fail_msg: "CH9344 tty settings must use a positive channel count, safe alias prefix, and 4-digit USB IDs."
+
+    - name: Deploy CH9344 alias helper script
+      ansible.builtin.template:
+        src: ch9344-tty-alias.sh.j2
+        dest: /usr/local/sbin/ch9344-tty-alias
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy CH9344 persistent tty udev rule
+      ansible.builtin.template:
+        src: 99-ch9344-persistent-tty.rules.j2
+        dest: /etc/udev/rules.d/99-ch9344-persistent-tty.rules
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload udev rules
+        - Trigger tty add events
+
+    - name: Flush handlers to apply udev rule immediately
+      ansible.builtin.meta: flush_handlers

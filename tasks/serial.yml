@@ -1,0 +1,94 @@
+---
+- name: CH9344 driver setup
+  when:
+    - (ansible_facts['os_family'] | default('')) == "Debian"
+  block:
+    - name: Ensure /boot/firmware is mounted when directory exists (RPi OS)
+      ansible.builtin.shell: |
+        set -e
+        if [ ! -d /boot/firmware ]; then exit 3; fi
+        if mountpoint -q /boot/firmware; then exit 2; fi
+        mount /boot/firmware
+      args:
+        executable: /bin/bash
+      register: ch9344_mount_boot
+      changed_when: ch9344_mount_boot.rc == 0
+      failed_when: ch9344_mount_boot.rc not in [0, 2, 3]
+
+    - name: Install packages to build CH9344 kernel module
+      ansible.builtin.apt:
+        name:
+          - "{{ ch9344_kernel_headers_package }}"
+          - build-essential
+          - git
+        state: present
+        update_cache: true
+
+    - name: Clone CH9344 driver source
+      ansible.builtin.git:
+        repo: "{{ ch9344_repo_url }}"
+        dest: "{{ ch9344_clone_dir }}"
+        version: "{{ ch9344_repo_version }}"
+        update: true
+
+    - name: Build ch9344.ko
+      ansible.builtin.command: make
+      args:
+        chdir: "{{ ch9344_clone_dir }}/driver"
+      register: ch9344_make
+      changed_when: false
+      failed_when: ch9344_make.rc != 0
+
+    - name: Install kernel module into running kernel module tree
+      ansible.builtin.copy:
+        src: "{{ ch9344_clone_dir }}/driver/ch9344.ko"
+        dest: "/lib/modules/{{ ansible_kernel }}/ch9344.ko"
+        remote_src: true
+        mode: "0644"
+      register: ch9344_ko_install
+
+    - name: Refresh module dependencies
+      ansible.builtin.command: depmod -a
+      when: ch9344_ko_install is changed
+      changed_when: true
+
+    - name: Ensure ch9344 appears once in /etc/modules
+      ansible.builtin.shell: |
+        set -e
+        f=/etc/modules
+        pat='^[[:space:]]*ch9344[[:space:]]*$'
+        if [ ! -f "$f" ]; then
+          printf '%s\n' ch9344 > "$f"
+          chmod 0644 "$f"
+          exit 0
+        fi
+        c=$(grep -cE "$pat" "$f" || true)
+        c=${c:-0}
+        if [ "$c" -eq 0 ]; then
+          printf '%s\n' ch9344 >> "$f"
+          chmod 0644 "$f"
+          exit 0
+        fi
+        if [ "$c" -eq 1 ]; then
+          exit 2
+        fi
+        tmp=$(mktemp)
+        grep -vE "$pat" "$f" > "$tmp"
+        printf '%s\n' ch9344 >> "$tmp"
+        mv "$tmp" "$f"
+        chmod 0644 "$f"
+      args:
+        executable: /bin/bash
+      register: ch9344_etc_modules
+      changed_when: ch9344_etc_modules.rc == 0
+      failed_when: ch9344_etc_modules.rc not in [0, 2]
+
+    - name: Check if ch9344 module is loaded
+      ansible.builtin.stat:
+        path: /sys/module/ch9344
+      register: ch9344_module_loaded
+
+    - name: Load ch9344 module now
+      ansible.builtin.command: modprobe ch9344
+      when: not ch9344_module_loaded.stat.exists
+      changed_when: false
